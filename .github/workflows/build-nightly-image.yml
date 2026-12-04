@@ -27,6 +27,7 @@ jobs:
       version: ${{ steps.prep.outputs.version }}
       label_version: ${{ steps.prep.outputs.label_version }}
       tags: ${{ steps.prep.outputs.tags }}
+      tags_debug: ${{ steps.prep.outputs.tags_debug }}
       build_needed: ${{ steps.prep.outputs.build_needed }}
 
     steps:
@@ -46,8 +47,10 @@ jobs:
           LABEL_VERSION="$VERSION"
           # Determine the Docker container tags.
           TAGS="${{ env.DOCKER_IMAGE_NAME }}:${VERSION},${{ env.DOCKER_IMAGE_NAME }}:nightly-latest"
+          TAGS_DEBUG="${{ env.DOCKER_IMAGE_NAME }}:${VERSION}-debug,${{ env.DOCKER_IMAGE_NAME }}:nightly-latest-debug"
           # Determine if a build is needed.
-          if curl --silent -f "https://hub.docker.com/v2/repositories/${{ env.DOCKER_IMAGE_NAME }}/tags/${VERSION}/" > /dev/null
+          if curl --silent -f "https://hub.docker.com/v2/repositories/${{ env.DOCKER_IMAGE_NAME }}/tags/${VERSION}/" > /dev/null && \
+             curl --silent -f "https://hub.docker.com/v2/repositories/${{ env.DOCKER_IMAGE_NAME }}/tags/${VERSION}-debug/" > /dev/null
           then
               BUILD_NEEDED=no
           else
@@ -61,6 +64,7 @@ jobs:
           echo "Docker nightly image version: $VERSION"
           echo "Docker nightly image version label: $LABEL_VERSION"
           echo "Docker nightly image tag(s): $TAGS"
+          echo "Docker nightly debug image tag(s): $TAGS_DEBUG"
           echo "Build needed: $BUILD_NEEDED"
           echo "::endgroup::"
           # Export outputs.
@@ -68,6 +72,7 @@ jobs:
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "label_version=${LABEL_VERSION}" >> $GITHUB_OUTPUT
           echo "tags=${TAGS}" >> $GITHUB_OUTPUT
+          echo "tags_debug=${TAGS_DEBUG}" >> $GITHUB_OUTPUT
           echo "build_needed=${BUILD_NEEDED}" >> $GITHUB_OUTPUT
 
   build:
@@ -126,13 +131,29 @@ jobs:
             DOCKER_IMAGE_VERSION=${{ needs.prepare.outputs.label_version }}
             HANDBRAKE_VERSION=${{ needs.prepare.outputs.handbrake_version }}
             HANDBRAKE_URL=https://github.com/HandBrake/HandBrake.git
-            HANDBRAKE_DEBUG_MODE=max
+            HANDBRAKE_DEBUG_MODE=none
           cache-from: type=gha,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly
           cache-to: type=gha,mode=max,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly
+
+      - name: Build and push (debug version)
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          push: true
+          platforms: ${{ env.PLATFORMS }}
+          tags: ${{ needs.prepare.outputs.tags_debug }}
+          build-args: |
+            DOCKER_IMAGE_VERSION=${{ needs.prepare.outputs.label_version }}-debug
+            HANDBRAKE_VERSION=${{ needs.prepare.outputs.handbrake_version }}
+            HANDBRAKE_URL=https://github.com/HandBrake/HandBrake.git
+            HANDBRAKE_DEBUG_MODE=max
+          cache-from: type=gha,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly-debug
+          cache-to: type=gha,mode=max,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly-debug
 
       - name: Inspect
         run: |
           docker buildx imagetools inspect ${{ env.DOCKER_IMAGE_NAME }}:${{ needs.prepare.outputs.version }}
+          docker buildx imagetools inspect ${{ env.DOCKER_IMAGE_NAME }}:${{ needs.prepare.outputs.version }}-debug
 
   notification:
     name: Notification
