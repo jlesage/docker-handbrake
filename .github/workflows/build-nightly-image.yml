@@ -29,6 +29,8 @@ jobs:
       tags: ${{ steps.prep.outputs.tags }}
       tags_debug: ${{ steps.prep.outputs.tags_debug }}
       build_needed: ${{ steps.prep.outputs.build_needed }}
+      cache_image: ${{ steps.prep.outputs.cache_image }}
+      cache_image_debug: ${{ steps.prep.outputs.cache_image_debug }}
 
     steps:
       - name: Prepare
@@ -48,6 +50,11 @@ jobs:
           # Determine the Docker container tags.
           TAGS="${{ env.DOCKER_IMAGE_NAME }}:${VERSION},${{ env.DOCKER_IMAGE_NAME }}:nightly-latest"
           TAGS_DEBUG="${{ env.DOCKER_IMAGE_NAME }}:${VERSION}-debug,${{ env.DOCKER_IMAGE_NAME }}:nightly-latest-debug"
+          # Determine the Docker cache image.
+          name="${GITHUB_REPOSITORY#*/}"
+          name="${name#docker-}"
+          CACHE_IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER}/${name}:buildcache-nightly"
+          CACHE_IMAGE_DEBUG="${CACHE_IMAGE}-debug"
           # Determine if a build is needed.
           if curl --silent -f "https://hub.docker.com/v2/repositories/${{ env.DOCKER_IMAGE_NAME }}/tags/${VERSION}/" > /dev/null && \
              curl --silent -f "https://hub.docker.com/v2/repositories/${{ env.DOCKER_IMAGE_NAME }}/tags/${VERSION}-debug/" > /dev/null
@@ -65,6 +72,8 @@ jobs:
           echo "Docker nightly image version label: $LABEL_VERSION"
           echo "Docker nightly image tag(s): $TAGS"
           echo "Docker nightly debug image tag(s): $TAGS_DEBUG"
+          echo "Docker cache image: $CACHE_IMAGE"
+          echo "Docker debug cache image: $CACHE_IMAGE_DEBUG"
           echo "Build needed: $BUILD_NEEDED"
           echo "::endgroup::"
           # Export outputs.
@@ -74,12 +83,17 @@ jobs:
           echo "tags=${TAGS}" >> $GITHUB_OUTPUT
           echo "tags_debug=${TAGS_DEBUG}" >> $GITHUB_OUTPUT
           echo "build_needed=${BUILD_NEEDED}" >> $GITHUB_OUTPUT
+          echo "cache_image=${CACHE_IMAGE}" >> $GITHUB_OUTPUT
+          echo "cache_image_debug=${CACHE_IMAGE_DEBUG}" >> $GITHUB_OUTPUT
 
   build:
     name: Build image
     runs-on: ubuntu-22.04
     needs: prepare
     if: ${{ needs.prepare.outputs.build_needed == 'yes' }}
+    env:
+      CACHE_IMAGE: ${{ needs.prepare.outputs.cache_image }}
+      CACHE_IMAGE_DEBUG: ${{ needs.prepare.outputs.cache_image_debug }}
 
     steps:
       - name: Free disk space
@@ -120,6 +134,13 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build and push
         uses: docker/build-push-action@v4
         with:
@@ -132,8 +153,8 @@ jobs:
             HANDBRAKE_VERSION=${{ needs.prepare.outputs.handbrake_version }}
             HANDBRAKE_URL=https://github.com/HandBrake/HandBrake.git
             HANDBRAKE_DEBUG_MODE=none
-          cache-from: type=gha,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly
-          cache-to: type=gha,mode=max,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly
+          cache-from: type=registry,ref=${{ env.CACHE_IMAGE }}
+          cache-to: type=registry,ref=${{ env.CACHE_IMAGE }},mode=max
 
       - name: Build and push (debug version)
         uses: docker/build-push-action@v4
@@ -147,8 +168,8 @@ jobs:
             HANDBRAKE_VERSION=${{ needs.prepare.outputs.handbrake_version }}
             HANDBRAKE_URL=https://github.com/HandBrake/HandBrake.git
             HANDBRAKE_DEBUG_MODE=max
-          cache-from: type=gha,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly-debug
-          cache-to: type=gha,mode=max,scope=${{ env.DOCKER_IMAGE_NAME }}-nightly-debug
+          cache-from: type=registry,ref=${{ env.CACHE_IMAGE_DEBUG }}
+          cache-to: type=registry,ref=${{ env.CACHE_IMAGE_DEBUG }},mode=max
 
       - name: Inspect
         run: |

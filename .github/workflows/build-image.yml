@@ -81,6 +81,7 @@ jobs:
           name="${GITHUB_REPOSITORY#*/}"
           name="${name#docker-}"
           CACHE_IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER}/${name}:buildcache"
+          CACHE_IMAGE_DEBUG="${CACHE_IMAGE}-debug"
           # Print results.
           echo "::group::Results"
           echo "Github reference: $GITHUB_REF"
@@ -90,6 +91,7 @@ jobs:
           echo "Docker container version label: $LABEL_VERSION"
           echo "Docker container tag(s): $TAGS"
           echo "Docker cache image: $CACHE_IMAGE"
+          echo "Docker debug cache image: $CACHE_IMAGE_DEBUG"
           echo "::endgroup::"
           # Export outputs.
           echo "is_release=${IS_RELEASE}" >> $GITHUB_OUTPUT
@@ -98,6 +100,7 @@ jobs:
           echo "label_version=${LABEL_VERSION}" >> $GITHUB_OUTPUT
           echo "tags=${TAGS}" >> $GITHUB_OUTPUT
           echo "CACHE_IMAGE=${CACHE_IMAGE}" >> $GITHUB_ENV
+          echo "CACHE_IMAGE_DEBUG=${CACHE_IMAGE_DEBUG}" >> $GITHUB_ENV
           #echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
 
       - name: Setup QEMU
@@ -144,8 +147,8 @@ jobs:
           build-args: |
             DOCKER_IMAGE_VERSION=${{ steps.prep.outputs.label_version }}-debug
             HANDBRAKE_DEBUG_MODE=max
-          cache-from: type=registry,ref=${{ env.CACHE_IMAGE }}
-          cache-to: ${{ github.ref == 'refs/heads/master' && format('type=registry,ref={0},mode=max', env.CACHE_IMAGE) || '' }}
+          cache-from: type=registry,ref=${{ env.CACHE_IMAGE_DEBUG }}
+          cache-to: ${{ github.ref == 'refs/heads/master' && format('type=registry,ref={0},mode=max', env.CACHE_IMAGE_DEBUG) || '' }}
 
       - name: Inspect
         if: ${{ steps.prep.outputs.is_release == 'yes' }}
