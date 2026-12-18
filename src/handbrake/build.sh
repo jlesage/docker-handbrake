@@ -74,6 +74,8 @@ export LDFLAGS="-Wl,--strip-all -Wl,--as-needed"
 
 export CC=xx-clang
 export CXX=xx-clang++
+# CMake 4 (Alpine 3.25) refuses projects declaring compatibility below 3.5.
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
@@ -148,8 +150,8 @@ apk --no-cache add \
     curl \
     binutils \
     git \
-    clang17 \
-    llvm17 \
+    clang \
+    llvm \
     make \
     cmake \
     pkgconf \
@@ -457,6 +459,13 @@ if xx-info is-cross; then
     patch -d /tmp/handbrake -p1 < "$SCRIPT_DIR"/cross-compile-fix.patch
 fi
 patch -d /tmp/handbrake -p1 < "$SCRIPT_DIR"/maximized-window.patch
+
+# Build x265 without libnuma. With Alpine 3.25's numactl 2.0.19, x265's NUMA
+# detection allocates no thread pool ("pool features: none"), which disables
+# WPP and makes software HEVC encodes ~3.4x slower. NUMA pools only matter on
+# multi-socket machines.
+grep -l -- "-DENABLE_CLI=OFF" /tmp/handbrake/contrib/x265*/module.defs | tee /dev/stderr | grep -q . || { log "ERROR: x265 module.defs not found"; exit 1; }
+sed -i 's/-DENABLE_CLI=OFF/-DENABLE_CLI=OFF -DENABLE_LIBNUMA=OFF/' /tmp/handbrake/contrib/x265*/module.defs
 
 # Create the meson cross compile config file.
 if xx-info is-cross; then
