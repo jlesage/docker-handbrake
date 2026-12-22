@@ -362,6 +362,12 @@ app:
           On unRAID systems, add the `--ulimit core=-1` parameter to the
           `Extra Parameters` field in the container settings.
   changelog:
+    - version: 26.12.2
+      date: 2026-12-22
+      changes:
+        - 'Updated HandBrake to version 1.12.0.'
+        - 'Updated baseimage to version 4.15.4, which brings the following changes:'
+        - '2:The underlying distro packages have been updated to get all security updates.'
     - version: 26.12.1
       date: 2026-12-05
       changes:
