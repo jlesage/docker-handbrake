@@ -70,7 +70,7 @@ set -u # Treat unset variables as an error.
 export CFLAGS="-fomit-frame-pointer"
 export CXXFLAGS="$CFLAGS"
 export CPPFLAGS="$CFLAGS"
-export LDFLAGS="-Wl,--strip-all -Wl,--as-needed"
+export LDFLAGS="-Wl,--strip-all -Wl,--as-needed -Wl,-z,stack-size=1048576"
 
 export CC=xx-clang
 export CXX=xx-clang++
@@ -287,7 +287,7 @@ if [ "${HANDBRAKE_DEBUG_MODE}" = "none" ]; then
 else
     CMAKE_BUILD_TYPE=Debug
     # Do not strip symbols.
-    LDFLAGS=
+    LDFLAGS="-Wl,-z,stack-size=1048576"
 fi
 
 #log "Configuring x264..."
