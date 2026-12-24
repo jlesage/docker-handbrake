@@ -362,6 +362,10 @@ app:
           On unRAID systems, add the `--ulimit core=-1` parameter to the
           `Extra Parameters` field in the container settings.
   changelog:
+    - version: 26.12.3
+      date: 2026-12-23
+      changes:
+        - 'Fixed crash during some x265 encodes.'
     - version: 26.12.2
       date: 2026-12-22
       changes:
